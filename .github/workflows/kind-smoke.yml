@@ -21,3 +21,21 @@ jobs:
         run: |
           kubectl cluster-info
           kubectl get nodes
+
+      - name: Install ingress-nginx
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+          kubectl wait --namespace ingress-nginx \
+            --for=condition=Available deployment/ingress-nginx-controller \
+            --timeout=180s
+
+      - name: Deploy PostgreSQL and Redis
+        run: |
+          kubectl apply -f k8s/postgres-init-configmap.yaml
+          kubectl apply -f k8s/postgres.yaml
+          kubectl apply -f k8s/redis.yaml
+          kubectl wait --for=condition=Ready pod -l app=postgres --timeout=180s
+          kubectl wait --for=condition=Ready pod -l app=redis --timeout=120s
+
+      - name: Verify infrastructure
+        run: kubectl get pods --all-namespaces

@@ -1,0 +1,23 @@
+name: Check kind on GitHub Actions
+
+on:
+  workflow_dispatch:
+
+jobs:
+  create-kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create temporary kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: lab4
+          config: kind.yml
+
+      - name: Verify cluster
+        run: |
+          kubectl cluster-info
+          kubectl get nodes

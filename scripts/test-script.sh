@@ -9,6 +9,8 @@ namespace=${3:-${NAMESPACE}}
 [[ -z $namespace ]] && namespace="default"
 
 path=$(dirname "$0")
+base_url_args=()
+[[ -n ${BASE_URL:-} ]] && base_url_args=(--env-var "baseUrl=$BASE_URL")
 
 timed() {
   end=$(date +%s)
@@ -29,6 +31,7 @@ success() {
     --folder=success \
     --export-environment "$variant"/postman/environment.json \
     --environment "$variant"/postman/environment.json \
+    "${base_url_args[@]}" \
     "$variant"/postman/collection.json
 }
 
@@ -45,6 +48,7 @@ step() {
     --folder=step"$step" \
     --export-environment "$variant"/postman/environment.json \
     --environment "$variant"/postman/environment.json \
+    "${base_url_args[@]}" \
     "$variant"/postman/collection.json
 
   printf "=== Step %d completed ===\n" "$step"

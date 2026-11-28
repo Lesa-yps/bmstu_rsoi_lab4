@@ -1,0 +1,14 @@
+# Service описывает, как обеспечить доступ к подам в Kubernetes
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }} # имя объекта = имя релиза
+spec:
+  type: ClusterIP # только внутри кластера, наружу не торчит
+  # раздавай трафик всем подам с этой биркой; связка "поды <-> Service" работает именно через совпадение лейблов
+  selector:
+    app.kubernetes.io/name: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }} # порт, на который стучатся другие
+      targetPort: http                 # порт контейнера (по имени из deployment)

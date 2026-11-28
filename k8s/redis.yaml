@@ -1,0 +1,44 @@
+# В этом файле два манифеста для Redis: Deployment и Service.
+# Манифест 1: Deployment Redis
+# Deployment описывает, как запустить под с Redis и как его проверять на готовность
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template: # описание шаблона пода, который будет запущен
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers: # описание контейнеров, которые будут запущены в поде
+        - name: redis
+          image: redis:7-alpine
+          # порт, который слушает приложение внутри контейнера
+          ports:
+            - containerPort: 6379
+          # проверка готовности (readinessProbe) для Redis
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+# Манифест 2: Service Redis
+# Service описывает, как обеспечить доступ к подам Redis в Kubernetes
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis # это имя станет DNS-именем внутри кластера
+spec:
+  type: ClusterIP # только внутри кластера, наружу не торчит
+  # раздавай трафик всем подам с этой биркой; связка "поды <-> Service" работает именно через совпадение лейблов
+  selector:
+    app: redis
+  ports:
+    - port: 6379        # порт, на который стучатся другие
+      targetPort: 6379  # порт контейнера

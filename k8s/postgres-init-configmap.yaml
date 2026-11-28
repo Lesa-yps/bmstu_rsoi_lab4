@@ -1,0 +1,27 @@
+# Это ConfigMap, который содержит скрипты инициализации базы данных PostgreSQL. Он создается отдельно от Deployment и Service, и его можно использовать для передачи конфигурационных данных в поды PostgreSQL.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  labels:
+    app: postgres
+data:
+  10-create-user.sql: |
+    CREATE ROLE program WITH PASSWORD 'test';
+    ALTER ROLE program WITH LOGIN;
+
+  20-create-databases.sh: |
+    #!/usr/bin/env bash
+    set -e
+    export PGPASSWORD=postgres
+
+    psql -v ON_ERROR_STOP=1 --username postgres <<'SQL'
+    CREATE DATABASE cars;
+    GRANT ALL PRIVILEGES ON DATABASE cars TO program;
+
+    CREATE DATABASE rentals;
+    GRANT ALL PRIVILEGES ON DATABASE rentals TO program;
+
+    CREATE DATABASE payments;
+    GRANT ALL PRIVILEGES ON DATABASE payments TO program;
+    SQL

@@ -1,0 +1,53 @@
+# Deployment описывает, как запускать контейнеры в Kubernetes
+apiVersion: apps/v1 # это формат k8s-объекта Deployment
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }} # имя объекта = имя релиза
+  labels:
+    app.kubernetes.io/name: {{ .Release.Name }} # это лэйбл (бирка для поиска объектов, связанных с этим релизом)
+spec:
+  replicas: {{ .Values.replicaCount }} # сколько копий (подов) сервиса запустить
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Release.Name }}
+  template: # описание шаблона пода, который будет запущен
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Release.Name }} # мои поды - это те, у кого бирка совпадает с этой
+    spec:
+      containers: # описание контейнеров, которые будут запущены в поде
+        - name: {{ .Release.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }} # политика скачивания образа
+          # если в values.yaml указана своя команда запуска (command), то используем её вместо дефолтной
+          {{- with .Values.command }}
+          command:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # порт, который слушает приложение внутри контейнера
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+          # если в values.yaml указаны переменные окружения (env), то используем их
+          {{- with .Values.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # если в values.yaml включена проверка живости (livenessProbe), то используем её
+          {{- if .Values.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.livenessProbe.path }}
+              port: http # порт, который слушает приложение внутри контейнера (имя, которое указано в ports.name)
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          {{- end }}
+          # если в values.yaml включена проверка готовности (readinessProbe), то используем её
+          {{- if .Values.readinessProbe.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.readinessProbe.path }}
+              port: http # порт, который слушает приложение внутри контейнера (имя, которое указано в ports.name)
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          {{- end }}

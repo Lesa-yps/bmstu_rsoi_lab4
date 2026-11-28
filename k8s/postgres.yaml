@@ -1,0 +1,83 @@
+# В этом файле три манифеста для PostgreSQL: PersistentVolumeClaim, Deployment и Service.
+# Манифест 1: PersistentVolumeClaim Postgres
+# PersistentVolumeClaim описывает, сколько места на диске нужно для хранения данных PostgreSQL
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data # имя, по которому Deployment ниже сослался на этот диск
+spec:
+  # монтировать том можно только к одной ноде, зато в режиме чтения-записи
+  accessModes:
+    - ReadWriteOnce
+  # запросить 1 гигабайт места на диске
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Манифест 2: Deployment Postgres
+# Deployment описывает, как запустить под с PostgreSQL и как его проверять на готовность
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template: # описание шаблона пода, который будет запущен
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers: # описание контейнеров, которые будут запущены в поде
+        - name: postgres
+          image: postgres:13
+          # порт, который слушает приложение внутри контейнера
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              value: postgres
+            - name: POSTGRES_DB
+              value: postgres
+          # хранилище данных PostgreSQL и скрипты инициализации базы данных (это где внутри контейнера подключить)
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data # сюда Postgres пишет свои файлы
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d # сюда образ кладёт скрипты инициализации
+          # проверка готовности (readinessProbe) для PostgreSQL
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      # хранилище данных PostgreSQL и скрипты инициализации базы данных (это что именно подключить)
+      volumes:
+        # том data - постоянный диск (PVC) для хранения данных PostgreSQL, который был создан выше
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+        # том init - это файлы из ConfigMap, смонтированные как будто это обычная папка на диске
+        - name: init
+          configMap:
+            name: postgres-init
+            defaultMode: 0555
+---
+# Манифест 3: Service Postgres
+# Service описывает, как обеспечить доступ к подам PostgreSQL в Kubernetes
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres # это имя станет DNS-именем внутри кластера
+spec:
+  type: ClusterIP # только внутри кластера, наружу не торчит
+  # раздавай трафик всем подам с этой биркой; связка "поды <-> Service" работает именно через совпадение лейблов
+  selector:
+    app: postgres
+  ports:
+    - port: 5432        # порт, на который стучатся другие
+      targetPort: 5432  # порт контейнера

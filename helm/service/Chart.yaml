@@ -1,0 +1,7 @@
+# Обложка (паспорт) чарта Helm для микросервисов лабораторной работы 4
+apiVersion: v2 # формат чартов
+name: service
+description: Universal Helm chart for Lab 4 microservices
+type: application
+version: 0.1.0 # версия чарта
+appVersion: "lab4"

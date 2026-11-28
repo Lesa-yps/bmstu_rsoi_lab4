@@ -11,6 +11,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
       - name: Create temporary kind cluster
         uses: helm/kind-action@v1
         with:
@@ -39,3 +42,75 @@ jobs:
 
       - name: Verify infrastructure
         run: kubectl get pods --all-namespaces
+
+      - name: Deploy application with Helm
+        run: |
+          helm upgrade --install car-service helm/service \
+            --set image.repository=dockerlesa/car-service \
+            --set image.tag=lab4 \
+            --set containerPort=8070 --set service.port=8070 \
+            --set-string env[0].name=DB_HOST --set-string env[0].value=postgres \
+            --set-string env[1].name=DB_PORT --set-string env[1].value=5432 \
+            --set-string env[2].name=DB_NAME --set-string env[2].value=cars \
+            --set-string env[3].name=DB_USER --set-string env[3].value=program \
+            --set-string env[4].name=DB_PASSWORD --set-string env[4].value=test
+
+          helm upgrade --install rental-service helm/service \
+            --set image.repository=dockerlesa/rental-service \
+            --set image.tag=lab4 \
+            --set containerPort=8060 --set service.port=8060 \
+            --set-string env[0].name=DB_HOST --set-string env[0].value=postgres \
+            --set-string env[1].name=DB_PORT --set-string env[1].value=5432 \
+            --set-string env[2].name=DB_NAME --set-string env[2].value=rentals \
+            --set-string env[3].name=DB_USER --set-string env[3].value=program \
+            --set-string env[4].name=DB_PASSWORD --set-string env[4].value=test
+
+          helm upgrade --install payment-service helm/service \
+            --set image.repository=dockerlesa/payment-service \
+            --set image.tag=lab4 \
+            --set containerPort=8050 --set service.port=8050 \
+            --set-string env[0].name=DB_HOST --set-string env[0].value=postgres \
+            --set-string env[1].name=DB_PORT --set-string env[1].value=5432 \
+            --set-string env[2].name=DB_NAME --set-string env[2].value=payments \
+            --set-string env[3].name=DB_USER --set-string env[3].value=program \
+            --set-string env[4].name=DB_PASSWORD --set-string env[4].value=test
+
+          helm upgrade --install gateway-service helm/service \
+            --set image.repository=dockerlesa/gateway-service \
+            --set image.tag=lab4 \
+            --set containerPort=8080 --set service.port=8080 \
+            --set-string env[0].name=CAR_SERVICE_URL \
+            --set-string env[0].value=http://car-service:8070 \
+            --set-string env[1].name=RENTAL_SERVICE_URL \
+            --set-string env[1].value=http://rental-service:8060 \
+            --set-string env[2].name=PAYMENT_SERVICE_URL \
+            --set-string env[2].value=http://payment-service:8050 \
+            --set ingress.enabled=true \
+            --set-string ingress.host=lab4.local \
+            --set-string ingress.path=/
+
+          helm upgrade --install worker helm/service \
+            --set image.repository=dockerlesa/gateway-service \
+            --set image.tag=lab4 \
+            --set containerPort=8080 --set service.port=8080 \
+            --set livenessProbe.enabled=false \
+            --set readinessProbe.enabled=false \
+            --set-string command[0]=rq \
+            --set-string command[1]=worker \
+            --set-string command[2]=--with-scheduler \
+            --set-string command[3]=--url \
+            --set-string command[4]=redis://redis:6379 \
+            --set-string env[0].name=RENTAL_SERVICE_URL \
+            --set-string env[0].value=http://rental-service:8060 \
+            --set-string env[1].name=PAYMENT_SERVICE_URL \
+            --set-string env[1].value=http://payment-service:8050
+
+          for app in car-service rental-service payment-service gateway-service worker; do
+            kubectl wait --for=condition=Ready pod -l "app.kubernetes.io/name=$app" --timeout=180s
+          done
+
+      - name: Check Gateway through Ingress
+        run: |
+          curl --retry 20 --retry-delay 3 --retry-connrefused \
+            --fail --silent --show-error \
+            -H 'Host: lab4.local' http://127.0.0.1:8081/manage/health

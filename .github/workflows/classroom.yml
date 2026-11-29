@@ -154,8 +154,13 @@ jobs:
       - name: Wait before services are ready
         run: |
           for app in car-service rental-service payment-service gateway worker; do
-            kubectl wait -n test --for=condition=Ready pod -l "app.kubernetes.io/name=$app" --timeout=180s
+            kubectl wait -n test --for=condition=Ready pod -l "app.kubernetes.io/name=$app" --timeout=3m
           done 
+          response=$(curl --retry 20 --retry-delay 3 --retry-connrefused \
+            --fail --silent --show-error \
+            -H 'Host: lab4.local' \
+            'http://127.0.0.1:8081/api/v1/cars?page=1&size=10&showAll=false')
+          python3 -c 'import json, sys; data = json.loads(sys.argv[1]); assert any(car.get("carUid") == "109b42f3-198d-4c89-9276-a7520a7120ab" for car in data["items"]); print("Car API is ready")' "$response"
 
       - name: Autograding
         uses: education/autograding@v1

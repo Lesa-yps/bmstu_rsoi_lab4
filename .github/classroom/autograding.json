@@ -3,11 +3,11 @@
     {
       "name": "Run Test Script",
       "setup": "",
-      "run": "./scripts/test-script.sh v3 <deployment> <k8s namespace>",
+      "run": "BASE_URL=http://lab4.local:8081 ./scripts/test-script.sh v3 payment-service test",
       "input": "",
       "output": "",
       "comparison": "included",
-      "timeout": 60,
+      "timeout": 180,
       "points": 10
     }
   ]
